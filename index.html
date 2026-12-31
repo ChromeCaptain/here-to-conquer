@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Here to Conquer</title>
+<meta name="description" content="Kartenspiel fürs Handy: Tierhelden sammeln, Moormonster jagen, allein oder online zu zweit bis viert.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#10201f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Conquer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+@font-face{font-family:'Alegreya Sans';font-weight:400;font-display:swap;src:url(fonts/alegreya-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Alegreya Sans';font-weight:700;font-display:swap;src:url(fonts/alegreya-sans-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Grenze Gotisch';font-weight:600;font-display:swap;src:url(fonts/grenze-gotisch-latin-600-normal.woff2) format('woff2')}
+/* Layout: eine Handyspalte, oben Gegner, Mitte Monster und eigene Gruppe, unten Hand und Aktionen */
+:root{--bg:#10201f;--panel:#19302d;--line:#2f504a;--ink:#eef3e4;--mute:#9db5a8;--glow:#e8d44d;--bad:#ef7d62;--card:#f0ead2;--cardink:#1d2b28;
+--display:'Grenze Gotisch','Georgia',serif;--body:'Alegreya Sans',system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.35 var(--body);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{max-width:480px;height:100%;margin:0 auto;display:flex;flex-direction:column}
+#top{padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{white-space:nowrap;font:600 26px/1 var(--display);color:var(--glow)}
+h2{font:600 18px var(--display);color:var(--mute);margin:10px 0 5px}
+#board{flex:1;overflow-y:auto;padding:0 16px 10px}
+button{font:700 15px var(--body);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer}
+button.go{background:var(--glow);color:var(--cardink);border-color:var(--glow)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
+.foe{background:var(--panel);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.foe.turn{outline:2px solid var(--glow)}
+.row{display:flex;gap:10px;overflow-x:auto;padding:4px}
+.card{flex:0 0 108px;min-height:184px;background:var(--card);color:var(--cardink);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:3px;text-align:center;border:3px solid var(--k,var(--card));font:13px/1.2 var(--body)}
+.card b{font:600 15px/1.05 var(--display)}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;flex:none;border-radius:6px}
+.card img.wide{aspect-ratio:16/10}
+img.big{width:200px;max-width:100%;border-radius:12px}
+#sheet .card img{aspect-ratio:auto;height:auto}
+.card small{font-size:11.5px}
+.card.pick{box-shadow:0 0 0 3px var(--glow),0 0 14px #e8d44d99}
+.kind{background:var(--k);color:#fff;font-weight:700;font-size:12px;line-height:1;margin:-6px -6px 2px;padding:2px 0 5px}
+.worn{border-top:1px solid #1d2b2833;padding-top:3px;margin-top:auto;font-weight:700}
+.card.monster{background:#2b1f33;border-color:#2b1f33;color:var(--ink);flex-basis:124px}
+.card.monster.pick{border-color:var(--glow)}
+.card.used{filter:grayscale(.7)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:0 8px}
+#log{font-size:13px;color:var(--mute);padding:4px 16px;height:42px;overflow-y:auto;border-top:1px solid var(--line)}
+#bottom{border-top:1px solid var(--line);padding:8px 16px 10px;background:#0c1918}
+#acts{display:flex;gap:6px;margin-bottom:8px}
+#acts button{flex:1;padding:8px 4px;font-size:14px}
+#hand{min-height:192px}
+#modal{position:fixed;inset:0;background:#050b0bcc;display:none;align-items:flex-end;justify-content:center;z-index:5}
+#modal.on{display:flex}
+#sheet{width:100%;max-width:480px;max-height:90%;overflow:auto;background:var(--panel);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));text-align:center}
+#sheet h3{font:600 26px var(--display);color:var(--glow);margin-bottom:6px}
+#sheet p{margin:6px 0}
+#sheet .btns{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+#sheet .card{margin:8px auto;width:220px;flex-basis:auto}
+#sheet input{display:block;width:100%;font:700 18px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:4px 0 10px;text-align:center}
+#cd{text-transform:uppercase;letter-spacing:.3em}
+.invite{display:flex;gap:8px;margin:8px 0}
+.invite>*{flex:1;display:flex;align-items:center;justify-content:center;min-height:46px;padding:6px 8px;font:700 15px/1.2 var(--body);border-radius:10px;text-decoration:none}
+.invite a{background:#1f7a4d;color:#fff}
+.invite a:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
+#invtxt{display:block;width:100%;margin-top:6px;font:14px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+img.ask{width:200px;max-width:100%;border-radius:12px}
+.banner{border:1px solid var(--glow);color:var(--glow);border-radius:10px;padding:6px 10px;margin-bottom:6px}
+.dice{font:600 52px var(--display)}
+.ok{color:var(--glow)}.no{color:var(--bad)}
+</style>
+</head>
+<body>
+<div id="app">
+<header id="top"><h1>Here to Conquer</h1><div><button id="help">Regeln</button> <button id="new">Neu</button></div></header>
+<main id="board"></main>
+<div id="log" aria-live="polite"></div>
+<div id="bottom"><div id="acts"></div><div class="row" id="hand"></div></div>
+</div>
+<div id="modal"><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<script>
+const CL={fuchs:['Langfinger','#d9713c'],dachs:['Bollwerk','#6f7f8f'],eule:['Sterndeuter','#7862b0'],frosch:['Spielmann','#5c9a4a'],hase:['Spürnase','#c25a7a'],
+hai:['Blutflosse','#3f93b5'],affe:['Knochenrufer','#8fbf6a'],nashorn:['Heerbann','#b58a3f'],luchs:['Hainhüter','#4fa37a'],bison:['Raufbold','#a5623a'],axolotl:['Flutfunke','#e08bb0']};
+/* Siegbedingung: so viele verschiedene Klassen */
+let GOAL=6;
+/* Bilder liegen in img/. Schlüssel: Kartenname, Monster-Kürzel oder Klasse (Anführung) */
+const FILE={'Pfiffa':'pfiffa','Rostpfote':'rostpfote','Münzmaul':'muenzmaul','Schleicher':'schleicher','Bruno Stur':'bruno','Grimmbart':'grimmbart','Mauer-Matti':'matti','Dickschädel':'dickschaedel','Uhulda':'uhulda','Federkiel':'federkiel','Nachtauge':'nachtauge','Kauzina':'kauzina','Quakbert':'quakbert','Tümpeltina':'tuempeltina','Lauten-Lurch':'lurch','Blubb':'blubb','Flitz':'flitz','Löffel-Lotte':'lotte','Haken-Hanno':'hanno','Witterchen':'witterchen',
+'Einspruch!':'einspruch','Rückenwind':'rueckenwind','Pechvogel':'pechvogel','Zwielicht':'zwielicht','Glücksklee':'gluecksklee','Irrlicht':'irrlicht','Sumpfgas':'sumpfgas','Mondruf':'mondruf',
+/* vorläufige Zeichnungen, später durch .jpg ersetzen */
+'Fluchkette':'fluchkette.svg','Schutzamulett':'schutzamulett.svg','Jagdhorn':'jagdhorn.svg','Nebelwand':'nebelwand.svg','Blutmond':'blutmond.svg','Krötenregen':'kroetenregen.svg','Morgentau':'morgentau.svg',
+fuchs:'pfiffa',dachs:'bruno',eule:'uhulda',frosch:'quakbert',hase:'flitz',
+'Reißflosse':'reissflosse','Hammer-Harro':'hammerkopf','Tigerzahn':'tigerzahn','Narbenkiel':'narbenkiel','Mortimer':'mortimer','Kralla':'kralla','Grabbo':'grabbo','Fizzel':'fizzel','Bollo Eisenhorn':'bollo','Tharga':'tharga','Rumms':'rumms','Alte Wacht':'alte_wacht','Silva':'silva','Moosohr':'moosohr','Dornja':'dornja','Fennik':'fennik','Bruna Donnerhuf':'bruna','Schneehorn':'schneehorn','Kalle Kesselfaust':'kalle','Vesper Splitterhorn':'vesper','Perla':'perla','Zischel':'zischel','Pim':'pim','Aurelio':'aurelio',
+hai:'reissflosse',affe:'mortimer',nashorn:'bollo',luchs:'silva',bison:'bruna',axolotl:'perla'};
+const src=k=>{const f=FILE[k]||k;return 'img/'+f+(f.includes('.')?'':'.jpg')};
+const art=(k,cls='')=>`<img class="${cls}" src="${src(k)}" alt="">`;
+/* Kartenarten: Beschriftung und Rahmenfarbe */
+const KIND={hero:['Held','#6b5530'],einspruch:['Reaktion','#a8382a'],mod:['Würfel','#1f6b70'],item:['Gegenstand','#3a6b2f'],curse:['Fluch','#6a3580'],magic:['Zauber','#3f4fa0']};
+const kind=c=>KIND[c.n=='Fluchkette'?'curse':c.t];
+/* Gegenstände: Zeichen und Kurztext am Helden */
+const ITEM={'Glücksklee':['🍀','+2 auf Effekt'],'Fluchkette':['⛓️','−2 auf Effekt'],'Schutzamulett':['🧿','einmal geschützt'],'Jagdhorn':['📯','+1 auf Angriffe']};
+const itemEff=h=>!h.item?0:h.item.n=='Glücksklee'?2:h.item.n=='Fluchkette'?-2:0;
+const horns=p=>p.party.filter(h=>h.item?.n=='Jagdhorn').length;
+/* Mögliche Träger: Flüche auf fremde, alles andere auf eigene Helden ohne Gegenstand */
+const targets=(i,c)=>G.p.flatMap((q,k)=>(c.n=='Fluchkette'?k!=i&&!q.shield:k==i)?q.party.filter(h=>!h.item).map(h=>[q,h]):[]);
+/* Helden: Klasse, Name, Mindestwurf, Effekt, Text */
+const HEROES=[
+['fuchs','Pfiffa',7,'steal1','Ziehe 1 zufällige Handkarte eines Gegners'],['fuchs','Rostpfote',9,'kidnap','Hole dir einen gegnerischen Helden'],['fuchs','Münzmaul',5,'draw1','Ziehe 1 Karte'],['fuchs','Schleicher',8,'force2','Ein Gegner wirft 2 Karten ab'],
+['dachs','Bruno Stur',6,'shield','Deine Helden sind bis zu deinem nächsten Zug geschützt'],['dachs','Grimmbart',8,'destroy','Vertreibe einen gegnerischen Helden'],['dachs','Mauer-Matti',5,'retrieve','Hole 1 Karte vom Ablagestapel'],['dachs','Dickschädel',10,'destroy2','Vertreibe bis zu 2 gegnerische Helden'],
+['eule','Uhulda',6,'draw2','Ziehe 2 Karten'],['eule','Federkiel',8,'draw3','Ziehe 3 Karten'],['eule','Nachtauge',7,'retrieve','Hole 1 Karte vom Ablagestapel'],['eule','Kauzina',9,'ap','Erhalte 2 Aktionspunkte'],
+['frosch','Quakbert',5,'draw1','Ziehe 1 Karte'],['frosch','Tümpeltina',7,'force2','Ein Gegner wirft 2 Karten ab'],['frosch','Lauten-Lurch',8,'ap','Erhalte 2 Aktionspunkte'],['frosch','Blubb',6,'steal1','Ziehe 1 zufällige Handkarte eines Gegners'],
+['hase','Flitz',6,'draw2','Ziehe 2 Karten'],['hase','Löffel-Lotte',8,'destroy','Vertreibe einen gegnerischen Helden'],['hase','Haken-Hanno',9,'kidnap','Hole dir einen gegnerischen Helden'],['hase','Witterchen',5,'retrieve','Hole 1 Karte vom Ablagestapel'],
+['hai','Reißflosse',7,'rage','+3 auf deinen nächsten Angriff in diesem Zug'],['hai','Hammer-Harro',9,'destroy2','Vertreibe bis zu 2 gegnerische Helden'],['hai','Tigerzahn',6,'risk','Wirf 1 zufällige Karte ab, dann ziehe 3'],['hai','Narbenkiel',8,'destroy','Vertreibe einen gegnerischen Helden'],
+['affe','Mortimer',8,'raise','Hole einen Helden vom Ablagestapel direkt in deine Gruppe'],['affe','Kralla',7,'steal1','Ziehe 1 zufällige Handkarte eines Gegners'],['affe','Grabbo',8,'retrieve2','Hole 2 Karten vom Ablagestapel'],['affe','Fizzel',5,'retrieve','Hole 1 Karte vom Ablagestapel'],
+['nashorn','Bollo Eisenhorn',6,'rage','+3 auf deinen nächsten Angriff in diesem Zug'],['nashorn','Alte Wacht',5,'shield','Deine Helden sind bis zu deinem nächsten Zug geschützt'],
+/* Bild fehlt noch: ['nashorn','Tharga',8,'destroy','Vertreibe einen gegnerischen Helden'],['nashorn','Rumms',7,'wake','Deine anderen Helden dürfen in diesem Zug noch einmal würfeln'], */
+['luchs','Silva',7,'draw2','Ziehe 2 Karten'],['luchs','Moosohr',6,'shield','Deine Helden sind bis zu deinem nächsten Zug geschützt'],['luchs','Dornja',8,'force2','Ein Gegner wirft 2 Karten ab'],['luchs','Fennik',7,'wake','Deine anderen Helden dürfen in diesem Zug noch einmal würfeln'],
+['bison','Bruna Donnerhuf',8,'destroy','Vertreibe einen gegnerischen Helden'],['bison','Schneehorn',6,'luck','+2 auf alle deine weiteren Würfe in diesem Zug'],['bison','Kalle Kesselfaust',7,'force2','Ein Gegner wirft 2 Karten ab'],['bison','Vesper Splitterhorn',9,'kidnap','Hole dir einen gegnerischen Helden'],
+['axolotl','Perla',5,'tide','Tausche alle Monster im Moor aus'],['axolotl','Zischel',9,'draw3','Ziehe 3 Karten'],['axolotl','Pim',6,'chaos','Ziehe zufällig 1 bis 3 Karten'],['axolotl','Aurelio',8,'ap','Erhalte 2 Aktionspunkte']];
+const MON=[
+['schlund','Moorschlund',8,4,1,'draw','Zu Zugbeginn: +1 Karte'],['hirsch','Nebelhirsch',9,5,2,'atk','+1 auf Angriffe'],['krabbe','Rostkrabbe',7,4,1,'eff','+1 auf Heldeneffekte'],['motte','Kerzenmotte',8,5,1,'def','Einsprüche: +2'],
+['wurzel','Wurzelkönig',10,6,2,'ap','+1 Aktionspunkt je Zug'],['troll','Tümpeltroll',8,4,2,'eff','+1 auf Heldeneffekte'],['wurm','Aschewurm',11,6,3,'atk','+2 auf Angriffe'],['glocke','Glockengeist',7,3,1,'draw','Zu Zugbeginn: +1 Karte']];
+const $=q=>document.querySelector(q);
+const rnd=n=>Math.random()*n|0;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+function buildDeck(){
+ let d=HEROES.map(h=>({t:'hero',cls:h[0],n:h[1],need:h[2],fx:h[3],tx:h[4]}));
+ const add=(k,o)=>{for(let i=0;i<k;i++)d.push({...o})};
+ add(13,{t:'einspruch',n:'Einspruch!',tx:'Stoppe eine Karte: Würfelduell'});
+ add(8,{t:'mod',n:'Rückenwind',v:3,tx:'+3 oder −1 auf einen Wurf',w:-1});
+ add(8,{t:'mod',n:'Pechvogel',v:1,w:-3,tx:'+1 oder −3 auf einen Wurf'});
+ add(7,{t:'mod',n:'Zwielicht',v:2,w:-2,tx:'+2 oder −2 auf einen Wurf'});
+ add(6,{t:'item',n:'Glücksklee',tx:'An einen Helden: +2 auf seinen Effekt'});
+ add(5,{t:'magic',n:'Irrlicht',fx:'draw3',tx:'Ziehe 3 Karten'});
+ add(4,{t:'magic',n:'Sumpfgas',fx:'destroy',tx:'Vertreibe einen gegnerischen Helden'});
+ add(4,{t:'magic',n:'Mondruf',fx:'retrieve',tx:'Hole 1 Karte vom Ablagestapel'});
+ add(5,{t:'item',n:'Fluchkette',tx:'An einen gegnerischen Helden: −2 auf seinen Effekt'});
+ add(4,{t:'item',n:'Schutzamulett',tx:'An einen Helden: rettet ihn einmal vor Verlust'});
+ add(4,{t:'item',n:'Jagdhorn',tx:'An einen Helden: +1 auf deine Angriffe, solange er da ist'});
+ add(3,{t:'magic',n:'Nebelwand',fx:'shield',tx:'Deine Helden sind bis zu deinem nächsten Zug geschützt'});
+ add(3,{t:'magic',n:'Blutmond',fx:'rage',tx:'+3 auf deinen nächsten Angriff in diesem Zug'});
+ add(3,{t:'magic',n:'Krötenregen',fx:'forceall',tx:'Alle anderen werfen 1 Karte ab'});
+ add(3,{t:'magic',n:'Morgentau',fx:'dew',tx:'Löse Flüche von deinen Helden, alle dürfen noch einmal würfeln'});
+ d.forEach((c,i)=>c.id=i);return shuffle(d);
+}
+function draw(p,n){while(n--){if(!G.deck.length){G.deck=shuffle(G.trash.splice(0))}const c=G.deck.pop();if(c)p.hand.push(c)}}
+const drop=(p,c)=>{p.hand.splice(p.hand.indexOf(c),1)};
+const bonus=(p,k)=>p.slain.reduce((s,i)=>s+(MON[i][5]==k?(k=='atk'&&MON[i][0]=='wurm'||k=='def'?2:1):0),0);
+const classes=p=>new Set([p.lead,...p.party.map(h=>h.cls)]).size;
+function cardHTML(c,cls='',attr=''){
+ return `<button class="card ${cls}" style="--k:${kind(c)[1]}" ${attr}><span class="kind">${kind(c)[0]}</span>${art(c.n,c.t=='hero'?'':'wide')}<b>${c.n}</b>${c.t=='hero'?`<small><strong>${CL[c.cls][0]}</strong> · 🎲 ${c.need}+</small>`:''}<small>${c.tx}</small>${c.item?`<small class="worn">${(ITEM[c.item.n]||[''])[0]} ${c.item.n}: ${(ITEM[c.item.n]||['',''])[1]}</small>`:''}</button>`;
+}
+function monHTML(i,cls='',attr=''){const m=MON[i];return `<button class="card monster ${cls}" ${attr}>${art(m[0],'wide')}<b>${m[1]}</b><small class="ok">Sieg ${m[2]}+</small><small class="no">Gegenschlag bis ${m[3]}</small><small>ab ${m[4]} Held${m[4]>1?'en':''}<br>${m[6]}</small></button>`}
+function render(){
+ if(!G)return;const me=G.p[ME],mine=!!turnAsk&&turnAsk.seat==ME&&turnAsk.n!=sent&&!G.over;
+ const foes=G.p.map((p,i)=>[p,i]).slice(ME+1).concat(G.p.map((p,i)=>[p,i]).slice(0,ME));
+ $('#log').innerHTML=G.log.map(esc).join('<br>');$('#log').scrollTop=1e6;
+ $('#board').innerHTML=(G.banner?`<div class="banner">🎲 ${esc(G.banner)}</div>`:'')+foes.map(([p,i])=>`<div class="foe ${G.turn==i?'turn':''}"><strong>${esc(p.n)}</strong>${NET&&p.bot?' (Computer)':''} · ${CL[p.lead][0]} · ${p.hand.length} Karten · 👹 ${p.slain.length}/3 · Klassen ${classes(p)}/${G.goal||5}${p.shield?' · geschützt':''}<div class="chips">${p.party.map(h=>`<span class="chip" style="border-color:${CL[h.cls][1]}">${h.n}${h.item?' '+(ITEM[h.item.n]||[''])[0]:''}</span>`).join('')||'<span class="chip">noch keine Helden</span>'}</div></div>`).join('')
+ +`<h2>Monster im Moor</h2><div class="row">${G.mons.map(i=>monHTML(i,sel?.m===i?'pick':'',`data-m="${i}"`)).join('')}</div>
+ <h2>Deine Gruppe · 👹 ${me.slain.length}/3 · Klassen ${classes(me)}/${G.goal||5}</h2><div class="row">
+ <div class="card">${art(me.lead)}<b>Anführung</b><small><strong>${CL[me.lead][0]}</strong></small><small>Zählt als Klasse</small></div>
+ ${me.party.map(h=>cardHTML(h,(h.used?'used ':'')+(sel?.h===h.id?'pick':''),`data-h="${h.id}"`)).join('')}</div>`;
+ $('#hand').innerHTML=me.hand.map(c=>cardHTML(c,sel?.c===c.id?'pick':'',`data-c="${c.id}"`)).join('')||'<small>Keine Karten auf der Hand.</small>';
+ let main='';
+ const off=x=>!mine||x?'disabled':'';
+ if(sel?.c!=null){const c=me.hand.find(x=>x.id===sel.c);const passive=c&&(c.t=='mod'||c.t=='einspruch');main=`<button class="go" data-a="play" ${off(passive||G.ap<1||c?.t=='item'&&!targets(ME,c).length)}>${passive?(c.t=='mod'?'Kommt bei Würfen':'Kommt als Reaktion'):c?.t=='item'&&!targets(ME,c).length?'Kein Ziel':'Ausspielen (1)'}</button>`}
+ else if(sel?.h!=null){const h=me.party.find(x=>x.id===sel.h);main=`<button class="go" data-a="use" ${off(G.ap<1||h?.used)}>${h?.used?'Schon genutzt':'Effekt würfeln (1)'}</button>`}
+ else if(sel?.m!=null){main=`<button class="go" data-a="atk" ${off(G.ap<2||me.party.length<MON[sel.m][4])}>${me.party.length<MON[sel.m][4]?'Zu wenig Helden':'Angreifen (2)'}</button>`}
+ $('#acts').innerHTML=(sel?'<button data-a="zoom" style="flex:0 0 46px" aria-label="Bild groß ansehen">🔍</button>':'')+main+`<button data-a="draw" ${off(G.ap<1)}>Ziehen (1)</button>${main?'':`<button data-a="swap" ${off(G.ap<3)}>Neue Hand (3)</button>`}<button data-a="end" ${off()}>${mine?'Zug Ende · '+G.ap+' AP':G.over?'Beendet':G.turn==ME?'Moment …':esc(G.p[G.turn].n)+' …'}</button>`+(NET?.role=='guest'&&me.bot&&!G.over?'<button class="go" data-a="back">Wieder mitspielen</button>':'');
+}
+
+/* ---------- Ablauf ----------
+   Jeder Platz in G.p ist ein Mensch (bot:false) oder der Computer (bot:true).
+   Online leitet das Gerät der eröffnenden Person die Partie: Es rechnet alles und schreibt den Stand in
+   games/CODE/sync/state. Die anderen zeigen ihn an und schicken Antworten nach games/CODE/answers/PID. */
+let G=null,ME=0,gen=0,sel=null,NET=null,turnAsk=null,asks={},askNo=0,sent=null,answered=null,lastSave=null;
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const newId=()=>Date.now().toString(36)+'-'+(++askNo)+'-'+rnd(1e6);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=ms=>new Promise(r=>{const g=gen;setTimeout(()=>{if(g==gen)r()},ms)});
+function log(t){G.log.push(t);G.log=G.log.slice(-30)}
+function save(){if(NET?.role=='host')store.set('htc-host',{code:NET.code,G});else if(!NET){lastSave=JSON.stringify(G);store.set('moorjagd',G)}}
+function newGame(seats){
+ gen++;const kinds=shuffle(Object.keys(CL));
+ G={goal:GOAL,rage:0,luck:0,deck:buildDeck(),trash:[],turn:0,ap:3,over:false,win:null,banner:'',log:[],mons:[],mdeck:shuffle(MON.map((_,i)=>i)),
+ p:seats.map((s,i)=>({n:s.n,bot:!!s.bot,pid:s.pid||null,idle:0,lead:kinds[i],hand:[],party:[],slain:[],shield:false}))};
+ G.mons=G.mdeck.splice(0,3);G.p.forEach(p=>draw(p,5));
+ log('Die Jagd beginnt.');begin();
+}
+function begin(){asks={};turnAsk=null;sel=null;sent=null;endShown=false;show();render();return run()}
+/* ---------- Dialoge ----------
+   dlg: nur auf diesem Gerät (Menü, Regeln). askSeat: Frage an einen Platz am Tisch. */
+let local=null,shown=null;
+function dlg(html,opts){return new Promise(res=>{local={html,opts,res};shown='neu';show()})}
+function closeDlg(){local=null;shown='neu';show()}
+function specHTML(a){return `<h3>${esc(a.t)}</h3>${a.dice?`<div class="dice">${a.dice.map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]||'').join(' ')}</div><div class="dice">${esc(a.total)}</div>`:''}${FILE[a.img]?`<img class="ask" src="${src(a.img)}" alt="">`:''}${(a.lines||[]).map(l=>`<p class="${l[1]=='ok'?'ok':l[1]=='no'?'no':''}">${esc(l[0])}</p>`).join('')}${NET?`<p><small>Ohne Antwort geht es nach ${Math.round(a.ms/1000)} s weiter.</small></p>`:''}`}
+function show(){
+ const a=asks[ME],key=local||(a&&a.n!=answered?a.n:null);
+ if(key===shown)return;shown=key;
+ if(!key){$('#modal').className='';return}
+ const labels=local?local.opts.map(o=>o[0]):a.spec.opts.map(esc);
+ $('#sheet').innerHTML=(local?local.html:specHTML(a.spec))+'<div class="btns">'+labels.map((o,i)=>`<button class="${i?'':'go'}" data-i="${i}">${o}</button>`).join('')+'</div>';
+ $('#modal').className='on';$('#sheet').scrollTop=0;
+ $('#sheet').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.i;
+  if(local){const l=local;let v=l.opts[i][1];if(typeof v=='function'){v=v();if(v===undefined)return}closeDlg();l.res(v)}
+  else if(NET?.role=='guest'){answered=a.n;show();reply({n:a.n,i},()=>{answered=null;show()})}
+  else a.done(i);
+ });
+ if(!$('#sheet input'))$('#sheet [data-i]')?.focus();
+}
+function askSeat(i,spec,opts,def=0){
+ if(G.p[i].bot)return{p:Promise.resolve(opts[def][1]),cancel(){}}; /* inzwischen gegangen */
+ const n=newId(),g=gen,ms=spec.ms||45000;let fin,tm=0;const p=new Promise(r=>fin=r);
+ const clear=()=>{clearTimeout(tm);if(asks[i]?.n===n)delete asks[i];show();push()};
+ const done=k=>{if(asks[i]?.n!==n||g!=gen)return;clear();fin((opts[k]||opts[def])[1])};
+ asks[i]={n,spec:{...spec,ms,opts:opts.map(o=>o[0])},done,skip:()=>done(def)};
+ if(NET)tm=setTimeout(()=>done(def),ms);
+ show();push();return{p,cancel:clear};
+}
+/* Mehrere gleichzeitig fragen: Die erste Zusage zählt, sonst null */
+function race(seats,mk){return new Promise(res=>{
+ let left=seats.length;if(!left)return res(null);const hs=[];
+ seats.forEach((i,k)=>{const h=askSeat(i,...mk(i));hs.push(h);h.p.then(v=>{if(v){hs.forEach((o,j)=>{if(j!=k)o.cancel()});res({i,v})}else if(!--left)res(null)})})})}
+const humans=()=>G.p.map((_,i)=>i).filter(i=>!G.p[i].bot);
+const tell=spec=>Promise.all(humans().map(i=>askSeat(i,{...spec,ms:8000},[['Weiter',1]]).p));
+const pickCard=(i,t,list)=>askSeat(i,{t,ms:60000},list).p;
+/* Großansicht der ausgewählten Karte */
+function zoom(){
+ const me=G.p[ME];if(!sel)return;
+ const c=sel.m!=null?null:[...me.hand,...me.party].find(x=>x.id===(sel.c??sel.h)),m=sel.m!=null&&MON[sel.m];if(!c&&!m)return;
+ dlg(`<h3>${m?m[1]:c.n}</h3><img style="width:100%;border-radius:12px" src="${src(m?m[0]:c.n)}" alt=""><p>${m?`Sieg ${m[2]}+ · Gegenschlag bis ${m[3]} · ab ${m[4]} Helden<br>${m[6]}`:(c.cls?CL[c.cls][0]+' · 🎲 '+c.need+'+<br>':'')+c.tx}</p>`,[['Zurück',1]]);
+}
+const d2=()=>[rnd(6)+1,rnd(6)+1];
+/* Wurf inklusive Glückskarten aller am Tisch */
+async function roll(pi,title,plus,need,fail){
+ const d=d2();let total=d[0]+d[1]+plus;const notes=[],good=t=>t>=need;
+ const botMods=()=>G.p.forEach((b,i)=>{if(!b.bot)return;const c=b.hand.find(c=>c.t=='mod');if(!c)return;
+  let v=null;if(i==pi){if(!good(total)&&good(total+c.v))v=c.v}else if(good(total)&&!good(total+c.w)&&Math.random()<.7)v=c.w;
+  if(v!==null){drop(b,c);G.trash.push(c);total+=v;notes.push(`${b.n}: ${c.n} (${v>0?'+':''}${v})`)}});
+ botMods();
+ for(;;){
+  G.banner=`${title} · Wurf ${total}, Ziel ${need}+`;render();
+  const seats=humans().filter(i=>!NET||i==pi||G.p[i].hand.some(c=>c.t=='mod'));
+  const res=good(total)?['Geschafft','ok']:fail&&total<=fail?['Gegenschlag','no']:['Nicht geschafft','no'];
+  const hit=await race(seats,i=>{
+   const mods=G.p[i].hand.filter(c=>c.t=='mod'),opts=[['Weiter',null]];
+   mods.filter((c,k)=>mods.findIndex(x=>x.n==c.n)==k).forEach(c=>opts.push([`${c.n}: +${c.v}`,[c,c.v]],[`${c.n}: ${c.w}`,[c,c.w]]));
+   return[{t:title,dice:d,total,ms:30000,lines:[[`Ziel: ${need} oder mehr${plus?` · Bonus +${plus} enthalten`:''}`],res,...notes.map(x=>[x])]},opts]});
+  if(!hit)break;
+  const[c,v]=hit.v,q=G.p[hit.i];drop(q,c);G.trash.push(c);total+=v;notes.push(`${q.n}: ${c.n} (${v>0?'+':''}${v})`);botMods();
+ }
+ G.banner='';log(`${title}: ${total} (Ziel ${need}+)`);render();return total;
+}
+/* Einspruch: true, wenn die Karte durchkommt */
+async function contest(pi,c){
+ const p=G.p[pi],has=i=>i!=pi&&G.p[i].hand.some(x=>x.t=='einspruch');
+ const hit=await race(humans().filter(has),()=>[{t:`${p.n}: ${c.n}`,img:c.n,ms:30000,lines:[[(c.cls?CL[c.cls][0]+' · ':'')+c.tx]]},[['Einspruch erheben',true],['Durchlassen',false]],1]);
+ let i=hit?hit.i:-1;
+ if(!hit)i=G.p.findIndex((b,k)=>b.bot&&has(k)&&Math.random()<(c.t=='hero'?.5:.35));
+ if(i<0)return true;
+ const q=G.p[i],x=q.hand.find(x=>x.t=='einspruch');drop(q,x);G.trash.push(x);
+ const a=d2(),b=d2(),A=a[0]+a[1]+bonus(q,'def'),B=b[0]+b[1]+bonus(p,'def'),win=A>=B;
+ log(`${q.n}: Einspruch gegen ${c.n} (${A} zu ${B}), ${win?'gestoppt':'abgewehrt'}.`);render();
+ await tell({t:'Würfelduell',img:'Einspruch!',lines:[[`${q.n}: ${A}`],[`${p.n}: ${B}`],[`${c.n} ${win?'wird gestoppt':'kommt durch'}.`,win?'no':'ok']]});
+ return !win;
+}
+/* Schutzamulett fängt einen Verlust ab */
+function saved(h){if(h.item?.n!='Schutzamulett')return false;G.trash.push(h.item);delete h.item;log(`Das Schutzamulett rettet ${h.n}.`);return true}
+function lose(p,h){p.party.splice(p.party.indexOf(h),1);G.trash.push(h);if(h.item){G.trash.push(h.item);delete h.item}delete h.used}
+const worth=c=>({hero:6,einspruch:5,mod:4,magic:3,item:2})[c.t];
+async function effect(pi,fx){
+ const p=G.p[pi],foes=G.p.filter(q=>q!=p);
+ if(fx.startsWith('draw')){const n=+fx[4];draw(p,n);log(`${p.n}: ${n} Karte${n>1?'n':''} gezogen.`)}
+ if(fx=='ap'){G.ap+=2;log(`${p.n}: +2 Aktionspunkte.`)}
+ if(fx=='rage'){G.rage=(G.rage||0)+3;log(`${p.n}: +3 auf den nächsten Angriff.`)}
+ if(fx=='forceall'){foes.forEach(q=>{if(q.hand.length)G.trash.push(q.hand.splice(rnd(q.hand.length),1)[0])});log('Krötenregen: Alle anderen werfen 1 Karte ab.')}
+ if(fx=='dew'){p.party.forEach(h=>{h.used=false;if(h.item?.n=='Fluchkette'){G.trash.push(h.item);delete h.item}});log(`${p.n}: Flüche gelöst, Helden bereit.`)}
+ if(fx=='luck'){G.luck=(G.luck||0)+2;log(`${p.n}: +2 auf alle Würfe in diesem Zug.`)}
+ if(fx=='risk'){if(p.hand.length)G.trash.push(p.hand.splice(rnd(p.hand.length),1)[0]);draw(p,3);log(`${p.n}: 1 Karte gegen 3 getauscht.`)}
+ if(fx=='chaos'){const n=rnd(3)+1;draw(p,n);log(`${p.n}: ${n} Karte${n>1?'n':''} gezogen.`)}
+ if(fx=='wake'){p.party.forEach(h=>{if(h.fx!='wake')h.used=false});log(`${p.n}: Helden sind wieder bereit.`)}
+ if(fx=='tide'){G.mdeck.push(...shuffle(G.mons.splice(0)));G.mons=G.mdeck.splice(0,3);log('Die Flut bringt andere Monster.')}
+ if(fx=='raise'){
+  const l=G.trash.filter(c=>c.t=='hero');if(!l.length)return log('Kein Held liegt auf dem Ablagestapel.');
+  const own=c=>c.cls==p.lead||p.party.some(h=>h.cls==c.cls);
+  const c=p.bot?l.find(c=>!own(c))||l[0]:await pickCard(pi,'Wen rufst du zurück?',l.slice(-12).map(c=>[`${c.n} (${CL[c.cls][0]})`,c]));
+  G.trash.splice(G.trash.indexOf(c),1);p.party.push(c);log(`${p.n}: ${c.n} ist zurück.`);
+ }
+ if(fx=='retrieve2'){await effect(pi,'retrieve');render();return effect(pi,'retrieve')}
+ if(fx=='shield'){p.shield=true;log(`${p.n}: Helden geschützt.`)}
+ if(fx=='steal1'||fx=='force2'){
+  const l=foes.filter(q=>q.hand.length);if(!l.length)return log('Niemand hat Karten.');
+  const q=p.bot?l.sort((a,b)=>b.hand.length-a.hand.length)[0]:await pickCard(pi,'Wen triffst du?',l.map(q=>[`${q.n} (${q.hand.length} Karten)`,q]));
+  if(fx=='steal1'){p.hand.push(q.hand.splice(rnd(q.hand.length),1)[0]);log(`${p.n}: 1 Karte stibitzt (bei ${q.n}).`)}
+  else{for(let k=0;k<2&&q.hand.length;k++)G.trash.push(q.hand.splice(rnd(q.hand.length),1)[0]);log(`${q.n}: Karten abgeworfen.`)}
+ }
+ if(fx=='retrieve'){
+  const l=G.trash.slice(-30).filter((c,i,a)=>a.findIndex(x=>x.n==c.n)==i);if(!l.length)return log('Der Ablagestapel ist leer.');
+  const c=p.bot?l.sort((a,b)=>worth(b)-worth(a))[0]:await pickCard(pi,'Was holst du zurück?',l.map(c=>[c.n+(c.cls?' ('+CL[c.cls][0]+')':''),c]));
+  G.trash.splice(G.trash.indexOf(c),1);p.hand.push(c);log(`${p.n}: 1 Karte zurückgeholt.`);
+ }
+ if(fx=='destroy'||fx=='destroy2'||fx=='kidnap'){
+  for(let k=0;k<(fx=='destroy2'?2:1);k++){
+   const l=[];foes.filter(q=>!q.shield).forEach(q=>q.party.forEach(h=>l.push([`${h.n} (${CL[h.cls][0]}, ${q.n})`,[q,h]])));
+   if(!l.length)return log('Kein Held ist angreifbar.');
+   const [q,h]=p.bot?(l.map(x=>x[1]).sort((a,b)=>classes(b[0])+b[0].slain.length*2-classes(a[0])-a[0].slain.length*2)[0]):await pickCard(pi,'Welchen Helden?',l);
+   if(saved(h))continue;
+   if(fx=='kidnap'){q.party.splice(q.party.indexOf(h),1);p.party.push(h);log(`${p.n}: ${h.n} abgeworben (von ${q.n}).`)}
+   else{lose(q,h);log(`${h.n} wird vertrieben.`)}
+  }
+ }
+}
+async function useHero(pi,h){
+ const p=G.p[pi];h.used=true;
+ const t=await roll(pi,`${p.n} · ${h.n}`,bonus(p,'eff')+itemEff(h)+(G.luck||0),h.need);
+ if(t>=h.need)await effect(pi,h.fx);
+}
+async function play(pi,c){
+ const p=G.p[pi];G.ap--;let target;
+ if(c.t=='item'){const l=targets(pi,c),v=q=>classes(q)+q.slain.length*2;target=p.bot?l.sort((a,b)=>v(b[0])-v(a[0]))[0]:await pickCard(pi,c.n+': Welcher Held?',l.map(x=>[`${x[1].n} (${CL[x[1].cls][0]}${x[0]==p?'':', '+x[0].n})`,x]))}
+ drop(p,c);log(`${p.n}: ${c.n} ausgespielt.`);render();
+ if(!await contest(pi,c)){G.trash.push(c);return}
+ if(c.t=='hero'){p.party.push(c);render();
+  if(p.bot||await askSeat(pi,{t:c.n+' ist dabei',img:c.n,lines:[[c.tx],[`Gleich kostenlos würfeln? Ziel: ${c.need}+`]]},[['Würfeln',true],['Später',false]]).p)await useHero(pi,c)}
+ else if(c.t=='item'){if(target&&target[0].party.includes(target[1])&&!target[1].item){target[1].item=c;log(`${c.n} hängt an ${target[1].n}.`)}else G.trash.push(c)}
+ else{G.trash.push(c);await effect(pi,c.fx)}
+}
+async function attack(pi,mi){
+ const p=G.p[pi],m=MON[mi],plus=bonus(p,'atk')+horns(p)+(G.rage||0)+(G.luck||0);G.ap-=2;G.rage=0;
+ const t=await roll(pi,`${p.n} gegen ${m[1]}`,plus,m[2],m[3]);
+ if(t>=m[2]){p.slain.push(mi);G.mons.splice(G.mons.indexOf(mi),1);if(G.mdeck.length)G.mons.push(G.mdeck.shift());log(`${p.n}: ${m[1]} erlegt!`)}
+ else if(t<=m[3]&&p.party.length){const h=p.bot?p.party[0]:await pickCard(pi,'Gegenschlag! Wen verlierst du?',p.party.map(h=>[h.n+' ('+CL[h.cls][0]+')',h]));if(!saved(h)){lose(p,h);log(`${m[1]} schlägt zurück: ${h.n} ist weg.`)}}
+ else log(`${m[1]} entkommt.`);
+}
+function checkWin(){
+ if(G.over)return true;
+ const i=G.p.findIndex(p=>p.slain.length>=3||classes(p)>=(G.goal||5));if(i<0)return false;
+ G.over=true;G.win=i;turnAsk=null;store.del(NET?'htc-host':'moorjagd');if(!NET)lastSave=null;log(`${G.p[i].n}: Sieg!`);render();push();showEnd();return true;
+}
+let endShown=false;
+async function showEnd(){
+ if(endShown||!G?.over||!G.p[G.win])return;endShown=true;const w=G.p[G.win];
+ if(await dlg(`<h3>${G.win==ME?'Du gewinnst!':esc(w.n)+' gewinnt'}</h3>${art(w.lead,'big')}<p>${w.slain.length>=3?'Drei Monster erlegt.':(G.goal||5)+' verschiedene Klassen vereint.'}</p>`,[['Weiter',true],['Spielfeld ansehen',false]]))NET?.role=='host'?rematch():NET?waitRoom('Warte, ob die Partie neu gestartet wird …'):menu();
+}
+function startTurn(){const p=G.p[G.turn];p.shield=false;G.rage=G.luck=0;p.party.forEach(h=>h.used=false);G.ap=3+bonus(p,'ap');draw(p,bonus(p,'draw'))}
+function getAction(i){return new Promise(res=>{
+ const n=newId(),g=gen;let tm=0;
+ const done=x=>{if(turnAsk?.n!==n||g!=gen)return;clearTimeout(tm);turnAsk=null;res(x)};
+ turnAsk={n,seat:i,done:x=>{G.p[i].idle=0;done(x)},skip:()=>done({a:'end'})};
+ if(NET)tm=setTimeout(()=>{const p=G.p[i];p.idle=(p.idle||0)+1;log(`${p.n}: keine Reaktion, Zug beendet.`);if(p.idle>1&&i!=0){p.bot=true;log(`${p.n}: Computer übernimmt.`)}done({a:'end'})},150000);
+ save();render();push();
+})}
+/* Aktion prüfen und ausführen */
+async function doAct(i,x){
+ const p=G.p[i];
+ if(x.a=='draw'&&G.ap>=1){G.ap--;draw(p,1);log(`${p.n}: 1 Karte gezogen.`)}
+ if(x.a=='swap'&&G.ap>=3){G.ap-=3;G.trash.push(...p.hand.splice(0));draw(p,5);log(`${p.n}: neue Hand geholt.`)}
+ if(x.a=='play'&&G.ap>=1){const c=p.hand.find(c=>c.id===x.id);if(c&&c.t!='mod'&&c.t!='einspruch'&&(c.t!='item'||targets(i,c).length))await play(i,c)}
+ if(x.a=='use'&&G.ap>=1){const h=p.party.find(c=>c.id===x.id&&!c.used);if(h){G.ap--;await useHero(i,h)}}
+ if(x.a=='atk'&&G.ap>=2&&G.mons.includes(x.id)&&p.party.length>=MON[x.id][4])await attack(i,x.id);
+ render();
+}
+async function botTurn(){
+ const p=G.p[G.turn],i=G.turn;
+ for(let n=0;n<10&&G.ap>0;n++){
+  render();push();await wait(750);
+  const hero=p.hand.find(c=>c.t=='hero'&&!p.party.some(h=>h.cls==c.cls)&&c.cls!=p.lead)||p.hand.find(c=>c.t=='hero'&&p.party.length<3);
+  const mon=G.mons.filter(m=>p.party.length>=MON[m][4]&&MON[m][2]-bonus(p,'atk')-horns(p)-(G.rage||0)-(G.luck||0)<=9).sort((a,b)=>MON[a][2]-MON[b][2])[0];
+  const other=p.hand.find(c=>c.t=='magic'&&(c.fx!='rage'||G.ap>=3&&G.mons.some(m=>p.party.length>=MON[m][4]))||c.t=='item'&&targets(i,c).length);
+  const ready=p.party.find(h=>!h.used&&h.need-itemEff(h)<=8);
+  if(mon!==undefined&&G.ap>=2)await attack(i,mon);
+  else if(hero)await play(i,hero);
+  else if(ready){G.ap--;await useHero(i,ready)}
+  else if(other)await play(i,other);
+  else{draw(p,1);G.ap--;log(`${p.n}: 1 Karte gezogen.`)}
+  if(checkWin())return;
+ }
+}
+async function run(){
+ for(;;){
+  const i=G.turn;
+  if(checkWin())return;
+  if(G.p[i].bot)await botTurn();
+  else for(;;){if(G.p[i].bot)break;const x=await getAction(i);if(x.a=='end')break;await doAct(i,x);if(checkWin())return}
+  if(G.over)return;
+  G.turn=(i+1)%G.p.length;startTurn();log(`— ${G.p[G.turn].n} am Zug —`);render();
+ }
+}
+function act(a){
+ if(!turnAsk||turnAsk.seat!=ME||turnAsk.n==sent)return;
+ const x={a};if(sel){x.id=sel.c??sel.h??sel.m}
+ sel=null;
+ if(NET?.role=='guest'){const n=turnAsk.n;sent=n;render();reply({n,act:x},()=>{sent=null;render()})}
+ else turnAsk.done(x);
+}
+/* ---------- Online ---------- */
+let PID=null; /* anonyme Kennung von Firebase, wird beim Verbinden gesetzt */
+const cleanName=v=>String(v||'').trim().slice(0,14);
+let dbErr='';
+async function getDb(){
+ const open=async()=>{const m=await import('./online.js'),r=await m.open();PID=r.uid;return r.db};
+ try{return await Promise.race([open(),sleep(20000).then(()=>{throw{code:'timeout'}})])}catch(e){dbErr=String(e?.code||e?.message||e);console.warn('Online:',e);return null}
+}
+const tries=async f=>{for(let k=0;;k++)try{return await f()}catch(e){if(k>2||e?.code=='invalid_argument'||e?.code=='revoked'||e?.code=='not_granted')throw e;await sleep(600*(k+1)+rnd(400))}};
+async function reply(x,fail){
+ const net=NET;
+ net.q=(net.q||Promise.resolve()).then(()=>tries(()=>net.db.doc(`games/${net.code}/answers/${PID}`).set(x))).catch(()=>{if(NET===net){fail();lost('Deine Antwort kam nicht an.')}});
+}
+/* Leitung: Stand schreiben, immer nur ein Schreibvorgang, der neueste gewinnt */
+let seq=0;
+async function push(){
+ const net=NET;if(net?.role!='host'||!G)return;net.dirty=true;if(net.writing)return;net.writing=true;
+ while(net.dirty&&NET===net){
+  await sleep(120);if(NET!==net)break;net.dirty=false;
+  const a={};for(const i in asks)if(+i!=0)a[i]={n:asks[i].n,spec:asks[i].spec};
+  seq=Math.max(Date.now(),seq+1);
+  const j=JSON.stringify({G:{...G,deck:[],mdeck:[],trash:[]},asks:a,turn:turnAsk&&{n:turnAsk.n,seat:turnAsk.seat}});
+  try{await tries(()=>net.db.doc(`games/${net.code}/sync/state`).set({seq,j}))}
+  catch(e){net.writing=false;if(NET===net)lost('Der Spielstand konnte nicht gesendet werden.');return}
+ }
+ net.writing=false;
+}
+let lostOpen=false;
+async function lost(msg){
+ if(lostOpen||!NET)return;lostOpen=true;
+ const r=await dlg(`<h3>Verbindung gestört</h3><p>${esc(msg)}</p>`,[['Neu verbinden',true],['Zum Menü',false]]);lostOpen=false;
+ r?resume():(closeNet(),menu());
+}
+function closeNet(){NET?.subs.forEach(u=>u());NET=null;ME=0;gen++;asks={};turnAsk=null;answered=sent=null;$('#modal').className='';shown=null}
+const openNet=(role,code,db,name)=>{closeNet();NET={role,code,db,name,subs:[],players:[]};store.set('htc-net',{role,code,name,t:Date.now()});return NET};
+const noDb=()=>dbErr=='config'?'<h3>Online noch nicht eingerichtet</h3><p>In der Datei config.js fehlen die Firebase-Daten.</p>':`<h3>Keine Verbindung</h3><p>Prüfe dein Internet und versuche es noch einmal.</p><p><small>${esc(dbErr)}</small></p>`;
+const noWrite='<h3>Nicht erlaubt</h3><p>Der Online-Speicher hat das abgelehnt. Die Zugriffsregeln in Firebase sind vermutlich noch nicht eingetragen.</p>';
+async function online(code=''){
+ const old=store.get('htc-net')?.name||'';
+ const get=join=>()=>{const n=cleanName($('#nm').value),c=$('#cd').value.trim().toUpperCase();const er=t=>{$('#er').textContent=t};
+  if(!n)return er('Gib deinen Namen ein.');if(join&&!/^[A-Z]{4}$/.test(c))return er('Der Code hat 4 Buchstaben.');return{n,c:join?c:null}};
+ const x=await dlg(`<h3>${code?'Du bist eingeladen':'Online spielen'}</h3><p>${code?'Gib deinen Namen ein und tritt der Partie bei.':'2 bis 4 Personen, jede am eigenen Gerät. Eine Person eröffnet und lädt die anderen mit Link oder Code ein.'}</p>
+ <label for="nm">Dein Name</label><input id="nm" maxlength="14" autocomplete="off" value="${esc(old)}"><label for="cd">Code (nur zum Beitreten)</label><input id="cd" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(code)}"><p id="er" class="no" role="alert"></p>`,code?[['Mit Code beitreten',get(true)],['Zurück',null]]:[['Partie eröffnen',get(false)],['Mit Code beitreten',get(true)],['Zurück',null]]);
+ if(!x)return menu();
+ dlg('<h3>Verbinde …</h3>',[]);const db=await getDb();
+ if(!db){await dlg(noDb(),[['Zurück',1]]);return menu()}
+ try{x.c?await joinGame(db,x.c,x.n):await hostGame(db,x.n)}
+ catch(e){closeNet();await dlg(e?.code=='invalid_argument'?noWrite:'<h3>Das hat nicht geklappt</h3><p>Prüfe deine Verbindung und versuche es noch einmal.</p>',[['Zurück',1]]);menu()}
+}
+async function hostGame(db,name){
+ let code;do{code=Array.from({length:4},()=>'BCDFGHJKLMNPRSTVWXZ'[rnd(19)]).join('')}while((await tries(()=>db.doc('games/'+code).get())).exists);
+ await tries(()=>db.doc('games/'+code).set({created:Date.now(),host:PID}));
+ const old=store.get('htc-mine');store.set('htc-mine',code);if(old&&old!=code)db.purge(old).catch(()=>{}); /* alte Partie aufräumen */
+ const net=openNet('host',code,db,name);G=null;listen(net);lobby();
+}
+/* Leitung hört auf Beitritte und Antworten */
+function listen(net){
+ const bad=()=>{if(NET===net)lost('Die Verbindung wurde getrennt.')},base='games/'+net.code;
+ net.subs.push(net.db.collection(base+'/players').onSnapshot(s=>{
+  if(NET!==net)return;
+  net.players=s.docs.map(d=>({pid:d.id,...d.data()})).filter(p=>p.pid!=PID).sort((a,b)=>(a.at||0)-(b.at||0));
+  if(!G||G.over){if(net.lobby)lobby();return}
+  net.players.forEach(q=>{const i=G.p.findIndex(p=>p.pid==q.pid);if(i<1)return;const p=G.p[i];
+   if(q.left&&!p.bot){p.bot=true;p.seen=q.at;log(`${p.n}: gegangen, Computer übernimmt.`);asks[i]?.skip();if(turnAsk?.seat==i)turnAsk.skip();render();push()}
+   else if(!q.left&&p.bot&&q.at>(p.seen||p.at0||0)){p.bot=false;p.idle=0;log(`${p.n}: wieder dabei.`);render();push()}
+   p.seen=q.at});
+ },bad));
+ net.subs.push(net.db.collection(base+'/answers').onSnapshot(s=>{
+  if(NET!==net||!G)return;
+  s.docs.forEach(d=>{const i=G.p.findIndex(p=>p.pid==d.id),x=d.data();if(i<1||!x)return;
+   if(asks[i]&&asks[i].n===x.n&&Number.isInteger(x.i))asks[i].done(x.i);
+   else if(turnAsk&&turnAsk.seat==i&&turnAsk.n===x.n&&x.act)turnAsk.done({a:String(x.act.a),id:x.act.id})});
+ },bad));
+}
+/* Einladung per Messenger: Der Code steckt als #ABCD im Link */
+const PAGE=location.origin+location.pathname.replace(/index\.html$/,'');
+const inviteText=c=>`Spielst du mit? Here to Conquer, Code ${c}: ${PAGE}#${c}`;
+const inviteHTML=c=>`<div class="invite"><a href="https://wa.me/?text=${encodeURIComponent(inviteText(c))}" target="_blank" rel="noopener">Per WhatsApp senden</a><button type="button" id="copyinv" data-code="${c}">Einladung kopieren</button></div><p id="invmsg" role="status"><small>Für Signal und andere: kopieren und dort einfügen.</small></p>`;
+async function copyInvite(b){
+ const t=inviteText(b.dataset.code),m=$('#invmsg');
+ try{await navigator.clipboard.writeText(t);m.textContent='Kopiert. Jetzt in Signal einfügen und senden.'}
+ catch(e){m.innerHTML='Kopieren ging nicht. Halte den Text gedrückt, um ihn selbst zu kopieren:<textarea id="invtxt" readonly rows="3"></textarea>';$('#invtxt').value=t;$('#invtxt').select()}
+}
+async function lobby(){
+ const net=NET;net.lobby=true;const g=net.players.filter(p=>!p.left).slice(0,3),token=net.lt={};
+ const opts=[];
+ if(g.length)opts.push(['Partie starten',0]);
+ if(g.length<3)opts.push([g.length?'Starten mit 1 Computergegner':'Allein mit 1 Computergegner starten',1]);
+ opts.push(['Abbrechen','x']);
+ const r=await dlg(`<h3>Code: ${net.code}</h3>${inviteHTML(net.code)}<p><b>Am Tisch (${g.length+1}/4)</b><br>${[net.name,...g.map(p=>cleanName(p.name)||'Gast')].map(esc).join('<br>')}</p><p><small>Dein Gerät leitet die Partie. Lass die Seite offen, sonst pausiert das Spiel für alle.</small></p>`,opts);
+ if(NET!==net||net.lt!==token)return;net.lobby=false;
+ if(r=='x'){closeNet();store.del('htc-net');return menu()}
+ ME=0;newGame([{n:net.name,pid:PID},...g.map(p=>({n:cleanName(p.name)||'Gast',pid:p.pid})),...(r?[{n:'Grete',bot:true}]:[])]);
+ G.p.forEach(p=>{const q=g.find(q=>q.pid==p.pid);if(q)p.seen=q.at});
+}
+const rematch=()=>lobby();
+const waitRoom=t=>{const net=NET;net.waiting=true;return dlg(`<h3>Partie ${esc(net.code)}</h3><p>${esc(t)}</p>`,[['Verlassen',1]]).then(()=>{if(NET===net)leave()})};
+async function joinGame(db,code,name){
+ const d=await tries(()=>db.doc('games/'+code).get());
+ if(!d.exists){await dlg(`<h3>Code ${esc(code)} nicht gefunden</h3><p>Prüfe die vier Buchstaben.</p>`,[['Zurück',1]]);return online(code)}
+ await tries(()=>db.doc(`games/${code}/players/${PID}`).set({name,at:Date.now()}));
+ const net=openNet('guest',code,db,name);G=null;let top=0;
+ waitRoom('Du bist dabei. Warte auf den Start …');
+ net.subs.push(db.doc(`games/${code}/sync/state`).onSnapshot(s=>{
+  const x=s.data();if(NET!==net||!x||x.seq<=top)return;top=x.seq;
+  let v;try{v=JSON.parse(x.j)}catch(e){return}
+  if(v.ended){closeNet();store.del('htc-net');dlg('<h3>Partie beendet</h3><p>Die Leitung hat die Partie geschlossen.</p>',[['Zum Menü',1]]).then(menu);return}
+  const i=v.G.p.findIndex(p=>p.pid==PID);
+  if(i<0){if(!v.G.over)waitRoom('Diese Partie läuft schon oder ist voll. Bei der nächsten Runde kannst du dabei sein.');return}
+  if(v.G.over&&net.waiting&&!G)return;
+  if(!v.G.over){endShown=false;if(net.waiting){net.waiting=false;closeDlg()}}
+  G=v.G;ME=i;asks=v.asks||{};turnAsk=v.turn;
+  if(sel?.m!=null&&!G.mons.includes(sel.m)||sel?.c!=null&&!G.p[i].hand.some(c=>c.id==sel.c)||sel?.h!=null&&!G.p[i].party.some(c=>c.id==sel.h))sel=null;
+  render();show();if(G.over&&!net.waiting)showEnd();
+ },()=>{if(NET===net)lost('Die Verbindung wurde getrennt.')}));
+}
+async function leave(){
+ const net=NET;if(!net)return menu();
+ const f=net.role=='host'?net.db.doc(`games/${net.code}/sync/state`).set({seq:Math.max(Date.now(),seq+1),j:'{"ended":true}'}):net.db.doc(`games/${net.code}/players/${PID}`).set({name:net.name,at:Date.now(),left:true});
+ f.catch(()=>{});closeNet();store.del('htc-net');store.del('htc-host');G=null;home();menu();
+}
+async function resume(){
+ const r=store.get('htc-net');if(!r)return menu();
+ dlg('<h3>Verbinde …</h3>',[]);const db=await getDb();
+ if(!db){await dlg(noDb(),[['Zurück',1]]);return menu()}
+ try{
+  if(r.role=='guest')return await joinGame(db,r.code,r.name);
+  const h=store.get('htc-host'),net=openNet('host',r.code,db,r.name);
+  if(h?.code==r.code&&!h.G.over){G=h.G;closeDlg();listen(net);begin()}else{G=null;listen(net);lobby()}
+ }catch(e){closeNet();await dlg('<h3>Das hat nicht geklappt</h3><p>Prüfe deine Verbindung und versuche es noch einmal.</p>',[['Zurück',1]]);menu()}
+}
+/* ---------- Bedienung ---------- */
+document.addEventListener('click',e=>{
+ const cp=e.target.closest('#copyinv');if(cp)return void copyInvite(cp);
+ if(e.target.closest('#modal'))return;
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.id=='help')return void rules();
+ if(b.id=='new')return void menu();
+ if(d.a=='zoom')return zoom();
+ if(d.a=='back')return void(b.disabled=true,NET.db.doc(`games/${NET.code}/players/${PID}`).set({name:NET.name,at:Date.now()}).catch(()=>lost('Das kam nicht an.')));
+ if(d.a)return act(d.a);
+ const n=d.c!=null?{c:+d.c}:d.h!=null?{h:+d.h}:d.m!=null?{m:+d.m}:null;
+ if(n){sel=JSON.stringify(n)==JSON.stringify(sel)?null:n;render()}
+});
+const RULES=`<p><b>Ziel:</b> Erlege 3 Monster oder vereine ${GOAL} verschiedene Klassen (deine Anführung zählt mit).</p><p>Pro Zug hast du 3 Aktionspunkte (AP). Tippe eine Karte, einen Helden oder ein Monster an und dann den gelben Knopf.</p><p>Würfe nutzen zwei Würfel. Glückskarten ändern jeden Wurf, auch den der anderen. Mit „Einspruch!“ stoppst du gegnerische Karten.</p><p><b>Rahmenfarben:</b> Rot und Türkis sind Reaktionen, sie werden dir im passenden Moment angeboten. Grün, Violett und Blau spielst du in deinem Zug aus. Jeder Held trägt höchstens einen Gegenstand.</p>`;
+const rules=()=>dlg('<h3>So geht’s</h3>'+RULES,[['Zurück zum Spiel',1]]);
+const solo=n=>newGame(['Du','Grete','Korbinian'].slice(0,n+1).map((n,i)=>({n,bot:i>0})));
+async function menu(){
+ if(NET){if(await dlg(`<h3>Partie ${esc(NET.code)}</h3><p>${NET.role=='host'?'Wenn du gehst, endet die Partie für alle.':'Wenn du gehst, spielt der Computer für dich weiter.'}</p>`,[['Weiterspielen',0],['Partie verlassen',1]]))leave();return}
+ const r=store.get('htc-net'),again=r&&Date.now()-r.t<432e5;
+ const n=await dlg('<h3>Neue Jagd</h3>'+RULES,[...(again?[[`Online-Partie ${esc(r.code)} fortsetzen`,'r']]:[]),['Online mit anderen','o'],['Gegen 1 Computergegner',1],['Gegen 2 Computergegner',2],...(G&&!G.over&&lastSave?[['Weiterspielen',0]]:[])]);
+ if(n=='r')resume();else if(n=='o')online();else if(n)solo(n);
+}
+/* Spielfeld hinter dem Menü */
+function home(data){
+ let s=data?.G||store.get('moorjagd');
+ if(s?.p&&!s.over&&s.turn==0){s.p.forEach((p,i)=>p.bot=i>0);s.log=s.log||[];G=s;log('Weiter geht’s.');begin();return true}
+ solo(1);return false;
+}
+/* Einladungslink geöffnet? Eine schon laufende eigene Partie mit diesem Code wird fortgesetzt */
+function invited(){
+ const m=/^#([A-Za-z]{4})$/.exec(location.hash);if(!m||NET)return false;
+ const c=m[1].toUpperCase(),r=store.get('htc-net');
+ r?.code==c&&Date.now()-r.t<432e5?resume():online(c);return true;
+}
+addEventListener('hashchange',invited);
+function start(data){const had=home(data),r=store.get('htc-net');if(invited())return;if(!had||r&&Date.now()-r.t<432e5)menu()}
+start();
+if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
