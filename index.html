@@ -115,7 +115,7 @@ const HEROES=[
 ['hai','Reißflosse',7,'rage','+3 auf deinen nächsten Angriff in diesem Zug'],['hai','Hammer-Harro',9,'destroy2','Vertreibe bis zu 2 gegnerische Helden'],['hai','Tigerzahn',6,'risk','Wirf 1 zufällige Karte ab, dann ziehe 3'],['hai','Narbenkiel',8,'destroy','Vertreibe einen gegnerischen Helden'],
 ['affe','Mortimer',8,'raise','Hole einen Helden vom Ablagestapel direkt in deine Gruppe'],['affe','Kralla',7,'steal1','Ziehe 1 zufällige Handkarte eines Gegners'],['affe','Grabbo',8,'retrieve2','Hole 2 Karten vom Ablagestapel'],['affe','Fizzel',5,'retrieve','Hole 1 Karte vom Ablagestapel'],
 ['nashorn','Bollo Eisenhorn',6,'rage','+3 auf deinen nächsten Angriff in diesem Zug'],['nashorn','Alte Wacht',5,'shield','Deine Helden sind bis zu deinem nächsten Zug geschützt'],
-/* Bild fehlt noch: ['nashorn','Tharga',8,'destroy','Vertreibe einen gegnerischen Helden'],['nashorn','Rumms',7,'wake','Deine anderen Helden dürfen in diesem Zug noch einmal würfeln'], */
+['nashorn','Tharga',8,'destroy','Vertreibe einen gegnerischen Helden'],['nashorn','Rumms',7,'wake','Deine anderen Helden dürfen in diesem Zug noch einmal würfeln'],
 ['luchs','Silva',7,'draw2','Ziehe 2 Karten'],['luchs','Moosohr',6,'shield','Deine Helden sind bis zu deinem nächsten Zug geschützt'],['luchs','Dornja',8,'force2','Ein Gegner wirft 2 Karten ab'],['luchs','Fennik',7,'wake','Deine anderen Helden dürfen in diesem Zug noch einmal würfeln'],
 ['bison','Bruna Donnerhuf',8,'destroy','Vertreibe einen gegnerischen Helden'],['bison','Schneehorn',6,'luck','+2 auf alle deine weiteren Würfe in diesem Zug'],['bison','Kalle Kesselfaust',7,'force2','Ein Gegner wirft 2 Karten ab'],['bison','Vesper Splitterhorn',9,'kidnap','Hole dir einen gegnerischen Helden'],
 ['axolotl','Perla',5,'tide','Tausche alle Monster im Moor aus'],['axolotl','Zischel',9,'draw3','Ziehe 3 Karten'],['axolotl','Pim',6,'chaos','Ziehe zufällig 1 bis 3 Karten'],['axolotl','Aurelio',8,'ap','Erhalte 2 Aktionspunkte']];
@@ -449,7 +449,7 @@ async function online(code=''){
 async function hostGame(db,name){
  let code;do{code=Array.from({length:4},()=>'BCDFGHJKLMNPRSTVWXZ'[rnd(19)]).join('')}while((await tries(()=>db.doc('games/'+code).get())).exists);
  await tries(()=>db.doc('games/'+code).set({created:Date.now(),host:PID}));
- const old=store.get('htc-mine');store.set('htc-mine',code);if(old&&old!=code)db.purge(old).catch(()=>{}); /* alte Partie aufräumen */
+ tidy(db,code);
  const net=openNet('host',code,db,name);G=null;listen(net);lobby();
 }
 /* Leitung hört auf Beitritte und Antworten */
@@ -473,6 +473,11 @@ function listen(net){
 }
 /* Einladung per Messenger: Der Code steckt als #ABCD im Link */
 const PAGE=location.origin+location.pathname.replace(/index\.html$/,'');
+/* Eigene alte Partien löschen. Was nicht klappt, bleibt vorgemerkt und wird beim nächsten Eröffnen erneut versucht */
+async function tidy(db,code){
+ const old=[].concat(store.get('htc-mine')||[]).filter(c=>c!=code).slice(-5);store.set('htc-mine',[...old,code]);
+ for(const c of old)try{await db.purge(c);store.set('htc-mine',[].concat(store.get('htc-mine')||[]).filter(x=>x!=c))}catch(e){}
+}
 const inviteText=c=>`Spielst du mit? Here to Conquer, Code ${c}: ${PAGE}#${c}`;
 const inviteHTML=c=>`<div class="invite"><a href="https://wa.me/?text=${encodeURIComponent(inviteText(c))}" target="_blank" rel="noopener">Per WhatsApp senden</a><button type="button" id="copyinv" data-code="${c}">Einladung kopieren</button></div><p id="invmsg" role="status"><small>Für Signal und andere: kopieren und dort einfügen.</small></p>`;
 async function copyInvite(b){
